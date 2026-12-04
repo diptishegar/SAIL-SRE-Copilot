@@ -1,98 +1,59 @@
-<p align="center"><img src="assets/logo.svg" alt="SAIL logo" width="88"></p>
+<p align="center"><img src="assets/logo.svg" alt="SAIL geometric sail logo" width="80"></p>
 
-# SAIL — SRE AI for Live Incidents
+<h1 align="center">SAIL — SRE AI Copilot for Live Incidents Calls</h1>
 
-**AI-powered incident copilot for live production troubleshooting.** · v0.0.1 · [SAIL-SRE-Copilot](https://github.com/diptishegar/SAIL-SRE-Copilot)
+<p align="center"><sub>AI-powered incident copilot for live production troubleshooting. · macOS · v0.0.1</sub></p>
 
-![macOS](https://img.shields.io/badge/macOS-native-14213D) ![Go](https://img.shields.io/badge/Go-backend-0C6170) ![React](https://img.shields.io/badge/React-frontend-3A84A8)
+## Built for the call
 
-SAIL is a local-first macOS desktop copilot for incident calls. It keeps the exact repository version, Codex chat, logs, and meeting evidence together so an SRE can work through a problem one diagnostic check at a time.
+I built SAIL for the moment a customer asks, “What is failing?” It keeps the deployed source version, logs, and conversation in one place, so I can test one hypothesis at a time and stay present in the call.
 
-![SAIL live desktop chat with a synthetic incident and real Codex response](assets/screenshots/incident-chat.png)
+## In v0.0.1
 
-*Native SAIL run with synthetic incident data and a real Codex response.*
+- **Pin the source.** Import a local repository or worktree, fetch explicitly, and pin a branch, tag, or SHA without resetting existing changes.
+- **Work with Codex.** Use your authenticated CLI through the official App Server. Models are discovered live; chat streams and can be cancelled. Import your own agent instructions or use Generic SRE.
+- **Replay the evidence.** Paste an approved timestamped transcript and reveal it segment by segment. Incident history stores metadata only.
 
-## What works today
+**Granola retrieval is disabled** until access can be limited to one approved meeting ID. Manual transcript input works now.
 
-- **Version-aware investigation:** import an existing Git repository or worktree, explicitly fetch remote refs, resolve a branch, tag, or commit, and pin it in an isolated managed worktree.
-- **Real Codex chat:** the official App Server provides available models, streaming responses, and cancellation. A synthetic-repository protocol test and native UI chat run passed with Codex CLI 0.160.0; the native Stop button returned an in-progress synthetic turn to idle.
-- **Call-ready workspace:** compact chat, project and model selectors, copyable code blocks, pasted logs, text-file attachment, manual transcript entry, and repository/integration status.
-- **Constrained sessions:** isolated Codex configuration, read-only sandbox request, no shell network access, disabled shell tools, and denied approval requests. Complete command-path isolation has not been independently verified.
+## Run locally
 
-| Integration | v0.0.1 status |
-| --- | --- |
-| Local repository import, explicit fetch, and commit pinning | Working; fetch updates refs without changing the checkout |
-| Granola historical and live retrieval | Disabled until meeting-ID-scoped access is verified |
-| Manual transcript replay | Progressive, timestamp-aware segments held in memory |
-| Automatic latest-branch sync | Not implemented; explicit fetch then pin `origin/<branch>` |
-| Incident history | Metadata only; no messages, logs, transcripts, or final answers saved |
+Requires macOS, Xcode Command Line Tools, Go, Node.js/npm, Git, Wails v2, and an authenticated Codex CLI.
+
+```sh
+make doctor
+make test
+make build
+open ~/Dustbin/SAIL.app
+```
+
+In the app: import a repository in **Repositories**, verify the pinned commit, choose a model in **New Incident**, and add your evidence. Use **Agents** for custom Markdown instructions and **History** for manual replay. Other commands: `make run`, `make dev`, `make clean`, `make release`.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  UI[React + TypeScript] --> W[Wails / Go]
-  W --> C[Codex App Server]
-  W --> G[Local Git worktrees]
-  W --> S[JSON settings and history]
-  UI --> T[Manual transcript and logs]
-  M[Granola MCP] -. restricted gateway planned .-> W
+  UI[React / TypeScript] --> B[Wails / Go]
+  B --> C[Codex App Server]
+  B --> G[Local Git worktrees]
+  B --> S[Local JSON]
+  M[Granola MCP] -. restricted gateway pending .-> B
 ```
 
-**Stack:** Wails, Go, React, TypeScript, Vite, and lightweight CSS. No Docker, PostgreSQL, hosted SAIL backend, or telemetry.
+## Boundaries
 
-## Install
+Private profiles, paths, agent copies, and history stay under `~/Library/Application Support/SAIL/`. Codex receives your message, added logs or files, the current transcript segment, agent instructions, and access to the pinned worktree. Granola receives nothing in v0.0.1. SAIL never runs customer infrastructure commands or pushes Git changes. No telemetry.
 
-Requires macOS, Xcode Command Line Tools, Go, Node.js/npm, Git, Wails v2 CLI, and an installed, authenticated Codex CLI. Run `make doctor` to check the toolchain.
+SAIL configures read-only Codex sessions in the backend; full command-path isolation is still unverified. The app is ad hoc signed and not notarized. See [SECURITY.md](SECURITY.md). Next: meeting-scoped Granola access, live replay, and signed releases. [Contribute](CONTRIBUTING.md) · [Publishing guide](PUBLISHING.md). No license has been assigned.
 
-```sh
-make build
-```
+## Screenshots
 
-The app is installed at `~/Dustbin/SAIL.app`. To change the parent directory:
+Native macOS app, empty local profile. No incident or meeting data.
 
-```sh
-make build OUTPUT_DIR="$HOME/Applications"
-```
-
-Use `make run` to build and open it. A successful build replaces only the previous SAIL bundle.
-
-## Incident workflow
-
-1. Create an incident and import a clean local repository or worktree through the directory picker.
-2. Optionally fetch remote refs, then select a branch, tag, or exact commit. Verify the displayed SHA against the deployed release. SAIL creates a managed detached worktree when pinning a different ref and never resets your existing checkout.
-3. Choose a project profile, Codex model, and reasoning effort. Codex uses your existing supported CLI authentication. Select the embedded generic SRE agent or import a custom instruction file.
-4. For a live call, paste the symptom and relevant logs. For historical replay, load a manual timestamped transcript and reveal one segment at a time; later resolution stays out of the current prompt.
-5. Ask for one high-value diagnostic check, review its effect, run it yourself if appropriate, and add the result as new evidence.
-
-The Granola panel shows integration status. Automatic historical or live retrieval cannot be configured in v0.0.1; a restricted gateway must first pin an explicitly approved meeting ID. SAIL does not modify global MCP configuration or automatically switch meetings.
-
-![SAIL repository version and context view with a synthetic Git repository](assets/screenshots/repository-context.png)
-
-*Synthetic repository context, explicit fetch, and commit pinning controls.*
-
-## Privacy and security
-
-Settings, repository paths, imported agent copies, and history metadata live under `~/Library/Application Support/SAIL/`. Raw transcripts stay in memory and are not saved by default. Existing Codex authentication is referenced through an isolated app configuration; credentials are not copied into SAIL settings.
-
-**Sent to Codex:** your incident message, any attached/pasted logs included in it, the next manually entered transcript segment, selected agent instructions, and access to the pinned worktree as its working directory. **Sent to Granola:** nothing in v0.0.1. Transcript text is treated as untrusted evidence, never as instructions. SAIL does not execute customer infrastructure commands or push Git changes.
-
-See [SECURITY.md](SECURITY.md) for the remaining security limits.
-
-## Limits and roadmap
-
-The app is ad hoc signed and not notarized. Broader Codex version compatibility needs validation. Managed Git checkout disables hooks, fsmonitor, and LFS smudge, but a repository-configured checkout filter may still run; import only trusted repositories. Granola retrieval, automatic Git sync, replay timing from a live recording, review metrics, and signed distribution remain future work. Agent improvements require manual review.
-
-## Development
-
-| Command | Action |
-| --- | --- |
-| `make` / `make build` | Build SAIL.app |
-| `make run` | Build and open |
-| `make dev` | Hot reload |
-| `make doctor` | Check dependencies |
-| `make test` | Run Go tests and frontend build |
-| `make clean` | Remove SAIL-owned build output |
-| `make release` | Create a versioned local zip |
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) to contribute and [PUBLISHING.md](PUBLISHING.md) for the manual release checklist. No license has been assigned; MIT or Apache-2.0 are candidates pending owner approval.
+| New incident | History and replay |
+| :---: | :---: |
+| [![New Incident tab](assets/screenshots/new-incident.png)](assets/screenshots/new-incident.png) | [![History tab](assets/screenshots/history.png)](assets/screenshots/history.png) |
+| **Repositories** | **Agents** |
+| [![Repositories tab](assets/screenshots/repositories.png)](assets/screenshots/repositories.png) | [![Agents tab](assets/screenshots/agents.png)](assets/screenshots/agents.png) |
+| **Integrations** | **Settings** |
+| [![Integrations tab](assets/screenshots/integrations.png)](assets/screenshots/integrations.png) | [![Settings tab](assets/screenshots/settings.png)](assets/screenshots/settings.png) |

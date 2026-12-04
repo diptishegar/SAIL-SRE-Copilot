@@ -17,7 +17,7 @@ func main() {
 
 	// Create application with options
 	err := wails.Run(&options.App{
-		Title:  "SAIL — SRE AI for Live Incidents",
+		Title:  "SAIL — SRE AI Copilot for Live Incidents Calls",
 		Width:  1024,
 		Height: 768,
 		AssetServer: &assetserver.Options{
