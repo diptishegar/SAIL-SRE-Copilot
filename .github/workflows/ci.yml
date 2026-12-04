@@ -1,0 +1,25 @@
+name: SAIL build and test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Wails
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
+      - name: Install frontend dependencies
+        run: npm --prefix frontend install
+      - name: Test
+        run: make test
+      - name: Build
+        run: make build OUTPUT_DIR="$RUNNER_TEMP/sail-output"

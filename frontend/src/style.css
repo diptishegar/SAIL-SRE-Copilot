@@ -1,0 +1,4 @@
+html,body,#root{height:100%;margin:0}
+body{overflow:hidden}
+.brand img.brand-symbol{display:block;object-fit:cover;background:transparent;flex:none}
+.brand small{max-width:135px;line-height:1.25}

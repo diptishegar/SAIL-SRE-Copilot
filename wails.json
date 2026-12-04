@@ -1,0 +1,20 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "SAIL",
+  "outputfilename": "SAIL",
+  "frontend:install": "npm install",
+  "frontend:build": "npm run build",
+  "frontend:dev:watcher": "npm run dev",
+  "frontend:dev:serverUrl": "auto",
+  "author": {
+    "name": "SAIL Contributors",
+    "email": ""
+  },
+  "info": {
+    "companyName": "SAIL Contributors",
+    "productName": "SAIL",
+    "productVersion": "0.0.1",
+    "copyright": "",
+    "comments": "SRE AI for Live Incidents"
+  }
+}

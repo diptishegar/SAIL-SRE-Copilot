@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="SAIL geometric sail mark">
+  <rect x="24" y="24" width="976" height="976" rx="222" fill="#14213D"/>
+  <path d="M493 211v518" fill="none" stroke="#c7d9f5" stroke-width="23" stroke-linecap="round"/>
+  <path d="M455 247 266 685h189z" fill="#f5f9ff"/>
+  <path d="m535 277 227 408H535z" fill="#8CCBFF"/>
+  <path d="M258 758c166 75 342 75 508 0" fill="none" stroke="#a9c6eb" stroke-width="34" stroke-linecap="round"/>
+</svg>

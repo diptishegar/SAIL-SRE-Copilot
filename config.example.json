@@ -1,0 +1,11 @@
+{
+  "repositories": [],
+  "profiles": [
+    {
+      "name": "Example project"
+    }
+  ],
+  "agents": [{"name": "Generic SRE"}],
+  "defaultAgent": "Generic SRE",
+  "selectedRepository": ""
+}

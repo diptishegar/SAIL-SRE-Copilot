@@ -1,0 +1,34 @@
+# Local data and secrets
+.DS_Store
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.log
+config.json
+profiles.json
+incidents.json
+history.json
+transcripts/
+*.transcript
+
+# Build output
+build/bin/
+Suraj
+SAIL
+dist/
+frontend/dist/
+frontend/node_modules/
+*.app/
+*.dmg
+*.zip
+*.tar.gz
+
+# Editor and test output
+.idea/
+.vscode/
+coverage.out
+coverage/
+*.test
