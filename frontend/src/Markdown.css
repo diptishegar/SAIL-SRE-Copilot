@@ -3,3 +3,6 @@
 .markdown .md-list{padding-left:15px;margin:4px 0}
 .markdown .md-gap{height:7px}
 .markdown p{margin:4px 0}
+.markdown ul,.markdown ol{margin:7px 0 12px;padding-left:23px}
+.markdown li{padding-left:4px;margin:4px 0;line-height:1.6}
+.markdown li::marker{color:#5679b8;font-weight:800}

@@ -14,11 +14,15 @@ export function CodexHealth():Promise<string>;
 
 export function CurrentRepository():Promise<main.Repository>;
 
+export function DeleteIncident(arg1:string):Promise<void>;
+
 export function GetGranolaStatus():Promise<main.GranolaStatus>;
 
 export function GetReplayState():Promise<main.ReplayState>;
 
 export function GetState():Promise<main.State>;
+
+export function HistoryDirectory():Promise<string>;
 
 export function ImportAgent(arg1:string):Promise<main.State>;
 
@@ -30,13 +34,25 @@ export function LoadReplayTranscript(arg1:string):Promise<main.ReplayState>;
 
 export function NextReplaySegment():Promise<main.ReplaySegment>;
 
+export function PickHistoryDirectory():Promise<string>;
+
 export function PickRepository():Promise<string>;
+
+export function PullRepository(arg1:string):Promise<main.Repository>;
+
+export function ReadIncidentPage(arg1:string):Promise<main.IncidentPage>;
+
+export function RestoreRepository(arg1:string):Promise<main.Repository>;
+
+export function SaveIncidentMessages(arg1:string,arg2:Array<main.SavedMessage>):Promise<void>;
 
 export function SelectRepository(arg1:string):Promise<main.Repository>;
 
 export function SendMessage(arg1:string):Promise<void>;
 
 export function SetDefaultAgent(arg1:string):Promise<main.State>;
+
+export function SetHistoryDirectory(arg1:string):Promise<void>;
 
 export function SetRepositoryRef(arg1:string,arg2:string):Promise<main.Repository>;
 

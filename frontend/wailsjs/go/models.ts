@@ -56,8 +56,73 @@ export namespace main {
 	        this.pinnedPath = source["pinnedPath"];
 	    }
 	}
+	export class SavedMessage {
+	    role: string;
+	    text: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new SavedMessage(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.role = source["role"];
+	        this.text = source["text"];
+	    }
+	}
+	export class IncidentPage {
+	    id: string;
+	    title?: string;
+	    project: string;
+	    repoId: string;
+	    pinnedCommit: string;
+	    pinnedPath: string;
+	    model: string;
+	    effort: string;
+	    startedAt: string;
+	    endedAt?: string;
+	    messages: SavedMessage[];
+	
+	    static createFrom(source: any = {}) {
+	        return new IncidentPage(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.title = source["title"];
+	        this.project = source["project"];
+	        this.repoId = source["repoId"];
+	        this.pinnedCommit = source["pinnedCommit"];
+	        this.pinnedPath = source["pinnedPath"];
+	        this.model = source["model"];
+	        this.effort = source["effort"];
+	        this.startedAt = source["startedAt"];
+	        this.endedAt = source["endedAt"];
+	        this.messages = this.convertValues(source["messages"], SavedMessage);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class IncidentRecord {
 	    id: string;
+	    title?: string;
 	    project: string;
 	    repoId: string;
 	    pinnedCommit: string;
@@ -74,6 +139,7 @@ export namespace main {
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.id = source["id"];
+	        this.title = source["title"];
 	        this.project = source["project"];
 	        this.repoId = source["repoId"];
 	        this.pinnedCommit = source["pinnedCommit"];
@@ -176,6 +242,7 @@ export namespace main {
 	        this.sourcePath = source["sourcePath"];
 	    }
 	}
+	
 	export class State {
 	    repositories: Repository[];
 	    profiles: Profile[];

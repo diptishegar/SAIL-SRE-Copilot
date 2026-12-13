@@ -9,3 +9,10 @@
 .replay-segment{background:#f9fbfe;border-left:2px solid #8eb9e7;padding:9px 12px;margin:8px 0}
 .replay-segment small{font-size:9px;letter-spacing:.6px;color:#7190b9;font-weight:700}
 .replay-segment p{white-space:pre-wrap;line-height:1.5;color:#50617c;font-size:11px;margin:6px 0 0}
+.history-record{display:flex;align-items:center;gap:12px}
+.history-open{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px;border:0;background:transparent;padding:7px 0;text-align:left;white-space:normal!important}
+.history-open:hover strong{color:#426da8}
+.history-record>button:last-child{flex:none}
+.saved-page{border-color:#cfddf1}
+.saved-page-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:9px;border-bottom:1px solid #edf0f5}
+.saved-page-head h2{font-size:18px;margin:6px 0}

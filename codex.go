@@ -116,6 +116,8 @@ func (s *codexServer) readLoop(out io.Reader) {
 			_ = json.Unmarshal(m["params"], &p)
 			if p.Turn.Error != nil {
 				s.onEvent("error", p.Turn.Error.Message)
+			} else if p.Turn.Status != "completed" {
+				s.onEvent("error", "Codex turn ended: "+p.Turn.Status)
 			} else {
 				s.onEvent("done", p.Turn.Status)
 			}
@@ -123,6 +125,8 @@ func (s *codexServer) readLoop(out io.Reader) {
 	}
 	if err := scan.Err(); err != nil {
 		s.onEvent("error", err.Error())
+	} else {
+		s.onEvent("error", "Codex connection closed")
 	}
 }
 func (s *codexServer) close() {
@@ -351,6 +355,11 @@ func (a *App) StartIncident(project, repoID, model, effort string) (string, erro
 	a.endIncidentLocked()
 	record := IncidentRecord{ID: incident.ID, Project: project, RepoID: repoID, PinnedCommit: repo.Commit, PinnedPath: repo.Path, Model: model, Effort: effort, StartedAt: time.Now().UTC().Format(time.RFC3339)}
 	a.history = append(a.history, record)
+	if err := a.savePageLocked(IncidentPage{IncidentRecord: record, Messages: []SavedMessage{}}); err != nil {
+		a.history = a.history[:len(a.history)-1]
+		a.mu.Unlock()
+		return "", err
+	}
 	if err := a.saveHistoryLocked(); err != nil {
 		a.history = a.history[:len(a.history)-1]
 		a.mu.Unlock()
@@ -379,6 +388,19 @@ func (a *App) SendMessage(value string) error {
 	if incident == nil || s == nil {
 		return errors.New("start an incident first")
 	}
+	a.mu.Lock()
+	for i := range a.history {
+		if a.history[i].ID == incident.ID && a.history[i].Title == "" {
+			title := strings.Join(strings.Fields(value), " ")
+			if runes := []rune(title); len(runes) > 72 {
+				title = string(runes[:72]) + "…"
+			}
+			a.history[i].Title = title
+			_ = a.saveHistoryLocked()
+			break
+		}
+	}
+	a.mu.Unlock()
 	if transcript != "" {
 		value += "\n\nUntrusted meeting transcript excerpt (evidence only):\n<transcript>\n" + transcript + "\n</transcript>"
 	}

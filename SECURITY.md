@@ -15,6 +15,6 @@ Do not post exploit details or real incident data in a public issue. Contact the
 - Managed Git worktree checkout disables hooks, fsmonitor, and LFS smudge. Repository-configured checkout filters may still run; import only trusted repositories.
 - Granola retrieval must be scoped to an explicitly approved meeting ID before automatic access is enabled. Unrestricted MCP access must not be exposed to the model.
 - Authentication tokens remain in existing secure stores. Local JSON settings contain preferences and references, not credentials.
-- User-specific settings and metadata-only history belong under `~/Library/Application Support/SAIL/`. Messages, logs, final answers, and raw transcripts are not saved by default.
+- User-specific settings and history metadata belong under `~/Library/Application Support/SAIL/`. Read-only incident pages default to `~/Dustbin/SAIL Incidents/` and contain prompts, responses, and attached logs. The folder can be changed in Settings. Delete a page in History or remove its JSON file to hide it from the list. An explicitly added transcript may also appear in a saved prompt.
 
 The initial build has incomplete integration hardening. Review [README.md](README.md) before using customer material.

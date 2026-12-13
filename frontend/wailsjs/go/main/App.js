@@ -26,6 +26,10 @@ export function CurrentRepository() {
   return window['go']['main']['App']['CurrentRepository']();
 }
 
+export function DeleteIncident(arg1) {
+  return window['go']['main']['App']['DeleteIncident'](arg1);
+}
+
 export function GetGranolaStatus() {
   return window['go']['main']['App']['GetGranolaStatus']();
 }
@@ -36,6 +40,10 @@ export function GetReplayState() {
 
 export function GetState() {
   return window['go']['main']['App']['GetState']();
+}
+
+export function HistoryDirectory() {
+  return window['go']['main']['App']['HistoryDirectory']();
 }
 
 export function ImportAgent(arg1) {
@@ -58,8 +66,28 @@ export function NextReplaySegment() {
   return window['go']['main']['App']['NextReplaySegment']();
 }
 
+export function PickHistoryDirectory() {
+  return window['go']['main']['App']['PickHistoryDirectory']();
+}
+
 export function PickRepository() {
   return window['go']['main']['App']['PickRepository']();
+}
+
+export function PullRepository(arg1) {
+  return window['go']['main']['App']['PullRepository'](arg1);
+}
+
+export function ReadIncidentPage(arg1) {
+  return window['go']['main']['App']['ReadIncidentPage'](arg1);
+}
+
+export function RestoreRepository(arg1) {
+  return window['go']['main']['App']['RestoreRepository'](arg1);
+}
+
+export function SaveIncidentMessages(arg1, arg2) {
+  return window['go']['main']['App']['SaveIncidentMessages'](arg1, arg2);
 }
 
 export function SelectRepository(arg1) {
@@ -72,6 +100,10 @@ export function SendMessage(arg1) {
 
 export function SetDefaultAgent(arg1) {
   return window['go']['main']['App']['SetDefaultAgent'](arg1);
+}
+
+export function SetHistoryDirectory(arg1) {
+  return window['go']['main']['App']['SetHistoryDirectory'](arg1);
 }
 
 export function SetRepositoryRef(arg1, arg2) {

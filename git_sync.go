@@ -14,6 +14,24 @@ import (
 var safeRemoteName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]*$`)
 var safeSCPRemote = regexp.MustCompile(`^[A-Za-z0-9._-]+@[A-Za-z0-9._-]+:[A-Za-z0-9._/-]+$`)
 
+func networkGit(path string, args ...string) error {
+	base := []string{"-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "protocol.ext.allow=never", "-c", "credential.helper=", "-c", "core.sshCommand=/usr/bin/ssh -o BatchMode=yes", "-C", path}
+	cmd := exec.Command("git", append(base, args...)...)
+	blocked := map[string]bool{"GIT_SSH": true, "GIT_SSH_COMMAND": true, "GIT_ASKPASS": true, "SSH_ASKPASS": true, "GIT_EXEC_PATH": true, "GIT_CONFIG_COUNT": true, "GIT_CONFIG_PARAMETERS": true, "GIT_PROTOCOL": true}
+	env := make([]string, 0, len(os.Environ())+4)
+	for _, entry := range os.Environ() {
+		key, _, _ := strings.Cut(entry, "=")
+		if !blocked[key] {
+			env = append(env, entry)
+		}
+	}
+	cmd.Env = append(env, "GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS=/usr/bin/false", "GIT_LFS_SKIP_SMUDGE=1", "GIT_SSH_COMMAND=/usr/bin/ssh -o BatchMode=yes")
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("git %s failed: %w", args[0], err)
+	}
+	return nil
+}
+
 func allowedRemote(raw string) bool {
 	if strings.ContainsAny(raw, "\x00\n\r\t ") {
 		return false
@@ -82,19 +100,8 @@ func (a *App) SyncRepository(id string) (Repository, error) {
 	if err != nil || !allowedRemote(remoteURL) {
 		return Repository{}, errors.New("remote URL must use HTTPS, SSH, or an absolute local path")
 	}
-	args := []string{"-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "protocol.ext.allow=never", "-c", "credential.helper=", "-c", "core.sshCommand=/usr/bin/ssh -o BatchMode=yes", "-C", source, "fetch", "--no-recurse-submodules", remote}
-	cmd := exec.Command("git", args...)
-	blocked := map[string]bool{"GIT_SSH": true, "GIT_SSH_COMMAND": true, "GIT_ASKPASS": true, "SSH_ASKPASS": true, "GIT_EXEC_PATH": true, "GIT_CONFIG_COUNT": true, "GIT_CONFIG_PARAMETERS": true, "GIT_PROTOCOL": true}
-	env := make([]string, 0, len(os.Environ())+4)
-	for _, entry := range os.Environ() {
-		key, _, _ := strings.Cut(entry, "=")
-		if !blocked[key] {
-			env = append(env, entry)
-		}
-	}
-	cmd.Env = append(env, "GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS=/usr/bin/false", "GIT_LFS_SKIP_SMUDGE=1", "GIT_SSH_COMMAND=/usr/bin/ssh -o BatchMode=yes")
-	if err := cmd.Run(); err != nil {
-		return Repository{}, fmt.Errorf("fetch failed for %s (configured credential helpers are disabled): %w", remote, err)
+	if err := networkGit(source, "fetch", "--no-recurse-submodules", remote); err != nil {
+		return Repository{}, err
 	}
 	// Fetch updates remote refs only. The selected worktree and pinned SHA stay fixed.
 	a.mu.Lock()
@@ -109,4 +116,85 @@ func (a *App) SyncRepository(id string) (Repository, error) {
 		return Repository{}, err
 	}
 	return repo, nil
+}
+
+func (a *App) RestoreRepository(id string) (Repository, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.incident != nil {
+		return Repository{}, errors.New("end the active incident before changing repository selection")
+	}
+	for i, r := range a.config.Repositories {
+		if r.ID == id {
+			path := r.Path
+			if r.SourcePath != "" {
+				path = r.SourcePath
+			}
+			current, err := inspectRepo(path)
+			if err != nil {
+				return Repository{}, err
+			}
+			current.ID = id
+			a.config.Repositories[i] = current
+			return current, a.saveLocked()
+		}
+	}
+	return Repository{}, errors.New("repository not found")
+}
+
+func (a *App) PullRepository(id string) (Repository, error) {
+	a.mu.Lock()
+	if a.incident != nil {
+		a.mu.Unlock()
+		return Repository{}, errors.New("end the active incident before pulling")
+	}
+	var r Repository
+	for _, item := range a.config.Repositories {
+		if item.ID == id {
+			r = item
+			break
+		}
+	}
+	a.mu.Unlock()
+	if r.ID == "" {
+		return Repository{}, errors.New("repository not found")
+	}
+	path := r.Path
+	if r.SourcePath != "" {
+		path = r.SourcePath
+	}
+	current, err := inspectRepo(path)
+	if err != nil {
+		return Repository{}, err
+	}
+	if current.Status != "clean" || current.Branch == "detached HEAD" {
+		return Repository{}, errors.New("pull requires a clean, checked-out branch in the imported repository")
+	}
+	remoteURL, err := git(path, "remote", "get-url", "origin")
+	if err != nil || !allowedRemote(remoteURL) {
+		return Repository{}, errors.New("origin must use HTTPS, SSH, or an absolute local path")
+	}
+	if err := networkGit(path, "pull", "--rebase", "--no-recurse-submodules", "origin", current.Branch); err != nil {
+		return Repository{}, err
+	}
+	updated, err := inspectRepo(path)
+	if err != nil {
+		return Repository{}, err
+	}
+	updated.ID = id
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for i, item := range a.config.Repositories {
+		if item.ID == id {
+			// A managed pin stays fixed until the user explicitly restores or pins again.
+			if item.SourcePath != "" {
+				item.Status = "source branch updated; pinned commit unchanged"
+				a.config.Repositories[i] = item
+				return item, a.saveLocked()
+			}
+			a.config.Repositories[i] = updated
+			return updated, a.saveLocked()
+		}
+	}
+	return Repository{}, errors.New("repository changed during pull")
 }

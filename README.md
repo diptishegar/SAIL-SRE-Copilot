@@ -10,9 +10,10 @@ I built SAIL for the moment a customer asks, “What is failing?” It keeps the
 
 ## In v0.0.1
 
-- **Pin the source.** Import a local repository or worktree, fetch explicitly, and pin a branch, tag, or SHA without resetting existing changes.
+- **Pin the source.** Import a local repository or worktree, fetch refs, pull and rebase a clean imported branch, restore its checkout, or pin a branch, tag, or SHA in a separate managed worktree.
 - **Work with Codex.** Use your authenticated CLI through the official App Server. Models are discovered live; chat streams and can be cancelled. Import your own agent instructions or use Generic SRE.
-- **Replay the evidence.** Paste an approved timestamped transcript and reveal it segment by segment. Incident history stores metadata only.
+- **Keep incident pages.** Chats are saved as read-only local pages. Find them by title and time, or delete a page from History. Choose the page folder in Settings; deleting its file removes it from the list.
+- **Replay the evidence.** Paste an approved timestamped transcript and reveal it segment by segment. Failed prompts can be retried from chat.
 
 **Granola retrieval is disabled** until access can be limited to one approved meeting ID. Manual transcript input works now.
 
@@ -42,7 +43,7 @@ flowchart LR
 
 ## Boundaries
 
-Private profiles, paths, agent copies, and history stay under `~/Library/Application Support/SAIL/`. Codex receives your message, added logs or files, the current transcript segment, agent instructions, and access to the pinned worktree. Granola receives nothing in v0.0.1. SAIL never runs customer infrastructure commands or pushes Git changes. No telemetry.
+Private profiles, paths, agent copies, and history metadata stay under `~/Library/Application Support/SAIL/`. Incident pages containing prompts, responses, and any attached logs default to `~/Dustbin/SAIL Incidents/`; select another folder in Settings. Deleting a page removes its saved chat and metadata, while managed worktrees and Codex authentication remain separate. Codex receives your message, added logs or files, the current transcript segment, agent instructions, and access to the pinned worktree. Granola receives nothing in v0.0.1. SAIL never runs customer infrastructure commands or pushes Git changes. No telemetry.
 
 SAIL configures read-only Codex sessions in the backend; full command-path isolation is still unverified. The app is ad hoc signed and not notarized. See [SECURITY.md](SECURITY.md). Next: meeting-scoped Granola access, live replay, and signed releases. [Contribute](CONTRIBUTING.md) · [Publishing guide](PUBLISHING.md). No license has been assigned.
 

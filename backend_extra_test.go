@@ -77,6 +77,47 @@ func TestSafeSyncPinsRemoteCommitWithoutChangingSource(t *testing.T) {
 	if err != nil || string(old) != "v1" {
 		t.Fatal("source worktree was modified")
 	}
+	if _, err := app.PullRepository(imported.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := testGit(t, source, "rev-parse", "HEAD"); got != second {
+		t.Fatal("pull did not update source branch")
+	}
+	if current, err := app.CurrentRepository(); err != nil || current.Commit != second {
+		t.Fatalf("pin changed after pull: %+v %v", current, err)
+	}
+	restored, err := app.RestoreRepository(imported.ID)
+	if err != nil || restored.Path != imported.Path || restored.Commit != second || restored.SourcePath != "" {
+		t.Fatalf("restore failed: %+v %v", restored, err)
+	}
+}
+
+func TestIncidentPagesFollowFilesAndDelete(t *testing.T) {
+	root := t.TempDir()
+	app := &App{dataDir: root, config: appConfig{HistoryDir: filepath.Join(root, "incidents")}, incident: &Incident{ID: "abc"}, history: []IncidentRecord{{ID: "abc", Title: "Example", StartedAt: "2026-12-13T09:00:00Z"}}}
+	if err := app.savePageLocked(IncidentPage{IncidentRecord: app.history[0]}); err != nil {
+		t.Fatal(err)
+	}
+	if err := app.SaveIncidentMessages("abc", []SavedMessage{{Role: "user", Text: "check"}, {Role: "assistant", Text: "step"}}); err != nil {
+		t.Fatal(err)
+	}
+	page, err := app.ReadIncidentPage("abc")
+	if err != nil || len(page.Messages) != 2 {
+		t.Fatalf("saved page: %+v %v", page, err)
+	}
+	app.incident = nil
+	if err := os.Remove(app.pagePath("abc")); err != nil {
+		t.Fatal(err)
+	}
+	if len(app.ListIncidents()) != 0 {
+		t.Fatal("manually deleted page still listed")
+	}
+	if err := app.DeleteIncident("abc"); err != nil {
+		t.Fatal(err)
+	}
+	if len(app.history) != 0 {
+		t.Fatal("delete kept metadata")
+	}
 }
 
 func TestMigrationCopiesSettingsAndAgentsWithoutDeletingLegacy(t *testing.T) {
