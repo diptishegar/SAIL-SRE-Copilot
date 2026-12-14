@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -41,6 +42,10 @@ func TestSafeSyncPinsRemoteCommitWithoutChangingSource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	notes := filepath.Join(source, "notes.txt")
+	if err := os.WriteFile(notes, []byte("local notes"), 0600); err != nil {
+		t.Fatal(err)
+	}
 	publisher := filepath.Join(root, "publisher")
 	testGit(t, root, "clone", "-b", "main", remote, publisher)
 	testGit(t, publisher, "config", "user.name", "Test")
@@ -59,18 +64,21 @@ func TestSafeSyncPinsRemoteCommitWithoutChangingSource(t *testing.T) {
 	if synced.Commit != first || synced.Path != imported.Path {
 		t.Fatal("fetch changed selected worktree or pinned SHA")
 	}
+	if got := testGit(t, source, "rev-parse", "origin/main"); got != second {
+		t.Fatal("fetch did not update the upstream ref")
+	}
 	if got := testGit(t, source, "rev-parse", "HEAD"); got != first {
 		t.Fatal("source HEAD changed")
 	}
-	pinned, err := app.SetRepositoryRef(imported.ID, "origin/main")
+	pinned, err := app.SetRepositoryRef(imported.ID, first)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if pinned.Commit != second || pinned.SourcePath != imported.Path {
+	if pinned.Commit != first || pinned.SourcePath != imported.Path {
 		t.Fatalf("wrong remote pin: %+v", pinned)
 	}
 	content, err := os.ReadFile(filepath.Join(pinned.Path, "service.txt"))
-	if err != nil || string(content) != "v2" {
+	if err != nil || string(content) != "v1" {
 		t.Fatalf("wrong pinned content %q: %v", content, err)
 	}
 	old, err := os.ReadFile(file)
@@ -83,12 +91,76 @@ func TestSafeSyncPinsRemoteCommitWithoutChangingSource(t *testing.T) {
 	if got := testGit(t, source, "rev-parse", "HEAD"); got != second {
 		t.Fatal("pull did not update source branch")
 	}
-	if current, err := app.CurrentRepository(); err != nil || current.Commit != second {
+	if current, err := app.CurrentRepository(); err != nil || current.Commit != first || current.Path != pinned.Path {
 		t.Fatalf("pin changed after pull: %+v %v", current, err)
 	}
 	restored, err := app.RestoreRepository(imported.ID)
-	if err != nil || restored.Path != imported.Path || restored.Commit != second || restored.SourcePath != "" {
+	if err != nil || restored.Path != imported.Path || restored.Commit != second || restored.SourcePath != "" || restored.Status != "untracked files" {
 		t.Fatalf("restore failed: %+v %v", restored, err)
+	}
+	if content, err := os.ReadFile(notes); err != nil || string(content) != "local notes" {
+		t.Fatalf("pull or restore changed untracked notes: %q, %v", content, err)
+	}
+	testGit(t, source, "reset", "--keep", first)
+	restored, err = app.RestoreRepository(imported.ID)
+	if err != nil || restored.Commit != first {
+		t.Fatalf("restore failed to refresh an already selected source checkout: %+v %v", restored, err)
+	}
+
+	// The local branch and its tracked upstream can have different names.
+	testGit(t, source, "remote", "rename", "origin", "team")
+	testGit(t, source, "branch", "-m", "local")
+	testGit(t, source, "add", "notes.txt")
+	testGit(t, source, "commit", "-m", "local notes")
+	local := testGit(t, source, "rev-parse", "HEAD")
+	ignore := filepath.Join(source, "ignored.txt")
+	if err := os.WriteFile(ignore, []byte("ignored local data"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	testGit(t, source, "config", "core.excludesFile", filepath.Join(root, "excludes"))
+	if err := os.WriteFile(filepath.Join(root, "excludes"), []byte("ignored.txt\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(publisher, "ignored.txt"), []byte("from upstream"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	testGit(t, publisher, "add", "-f", "ignored.txt")
+	testGit(t, publisher, "commit", "-m", "track ignored path")
+	upstream := testGit(t, publisher, "rev-parse", "HEAD")
+	testGit(t, publisher, "push", "origin", "main")
+	if _, err := app.PullRepository(imported.ID); err == nil || !strings.Contains(err.Error(), "would overwrite local files") {
+		t.Fatalf("pull failed to detect ignored file collision: %v", err)
+	}
+	if content, err := os.ReadFile(ignore); err != nil || string(content) != "ignored local data" {
+		t.Fatalf("pull changed ignored local data: %q %v", content, err)
+	}
+	if got := testGit(t, source, "rev-parse", "HEAD"); got != local {
+		t.Fatal("collision changed source HEAD")
+	}
+	if err := os.Rename(ignore, filepath.Join(source, "saved-local.txt")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte("local tracked edit"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	testGit(t, source, "add", "service.txt")
+	dirty := testGit(t, source, "status", "--porcelain")
+	if _, err := app.PullRepository(imported.ID); err == nil || !strings.Contains(err.Error(), "tracked files") {
+		t.Fatalf("pull should preserve staged edits: %v", err)
+	}
+	if got := testGit(t, source, "status", "--porcelain"); got != dirty {
+		t.Fatal("pull changed the source index")
+	}
+	testGit(t, source, "restore", "--staged", "--worktree", "service.txt")
+	updated, err := app.PullRepository(imported.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.Commit == local || updated.Branch != "local" || testGit(t, source, "rev-parse", "HEAD^") != upstream {
+		t.Fatalf("local commit was not rebased onto the configured upstream: %+v", updated)
+	}
+	if data, err := os.ReadFile(filepath.Join(source, "saved-local.txt")); err != nil || string(data) != "ignored local data" {
+		t.Fatalf("rebase changed unrelated untracked files: %q %v", data, err)
 	}
 }
 
@@ -105,7 +177,24 @@ func TestIncidentPagesFollowFilesAndDelete(t *testing.T) {
 	if err != nil || len(page.Messages) != 2 {
 		t.Fatalf("saved page: %+v %v", page, err)
 	}
-	app.incident = nil
+	if err := app.DeleteIncident("abc"); err == nil {
+		t.Fatal("deleted the active incident")
+	}
+	app.StopIncident()
+	if err := app.DeleteIncident("abc"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(app.pagePath("abc")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("deleted page remains on disk: %v", err)
+	}
+	app.loadHistory()
+	if len(app.history) != 0 || len(app.ListIncidents()) != 0 {
+		t.Fatal("deleted incident returned after reloading history")
+	}
+	app.history = []IncidentRecord{page.IncidentRecord}
+	if err := app.savePageLocked(page); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.Remove(app.pagePath("abc")); err != nil {
 		t.Fatal(err)
 	}
@@ -205,7 +294,7 @@ func (w *captureWriteCloser) Close() error { return nil }
 
 func TestCodexServerDeclinesUnexpectedCommandAndMCPRequests(t *testing.T) {
 	w := &captureWriteCloser{}
-	s := &codexServer{in: w, pending: make(map[int]chan rpcReply), closed: make(chan struct{}), onEvent: func(string, string) {}}
+	s := &codexServer{in: w, pending: make(map[int]chan rpcReply), closed: make(chan struct{}), onEvent: func(string, string, string) {}}
 	requests := "{\"id\":1,\"method\":\"item/commandExecution/requestApproval\",\"params\":{}}\n{\"id\":2,\"method\":\"mcpServer/tool/call\",\"params\":{}}\n"
 	s.readLoop(strings.NewReader(requests))
 	dec := json.NewDecoder(bytes.NewReader(w.Bytes()))

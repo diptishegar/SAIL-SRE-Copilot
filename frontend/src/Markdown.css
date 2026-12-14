@@ -1,8 +1,29 @@
-.markdown h3{font-size:14px;margin:14px 0 7px;color:#223654}
-.markdown code{font:11px ui-monospace,SFMono-Regular,Menlo,monospace;background:#e9eef6;border-radius:4px;padding:2px 4px;color:#415b85}
-.markdown .md-list{padding-left:15px;margin:4px 0}
-.markdown .md-gap{height:7px}
-.markdown p{margin:4px 0}
-.markdown ul,.markdown ol{margin:7px 0 12px;padding-left:23px}
-.markdown li{padding-left:4px;margin:4px 0;line-height:1.6}
-.markdown li::marker{color:#5679b8;font-weight:800}
+.message > :last-child { min-width: 0; }
+.message-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.55; }
+.message.assistant .markdown { font-size: 15px; line-height: 1.55; }
+.markdown h1, .markdown h2, .markdown h3, .markdown h4, .markdown h5, .markdown h6 {
+  margin: 18px 0 6px;
+  color: var(--evergreen);
+  line-height: 1.25;
+  font-size: 17px;
+  font-weight: 750;
+}
+.markdown h1, .markdown h2 { font-size: 23px; letter-spacing: -.35px; }
+.markdown > :first-child { margin-top: 0; }
+.markdown > h3:first-child { font-size: 21px; }
+.markdown p { margin: 0 0 9px; white-space: normal; }
+.markdown ul, .markdown ol { margin: 5px 0 12px; padding-left: 22px; }
+.markdown ol ol, .markdown ul ul, .markdown li > :last-child { margin-bottom: 0; }
+.markdown li { margin: 3px 0; padding-left: 3px; }
+.markdown li::marker { color: var(--evergreen); font-weight: 700; }
+.markdown :not(pre) > code { font: .87em ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--green-soft); border-radius: 4px; padding: 2px 4px; color: var(--evergreen); }
+.markdown .code { position: relative; margin: 8px 0 12px; }
+.markdown .code-top { justify-content: flex-end; }
+.markdown .code-top button { font-size: 12px; }
+.markdown .code pre { font-size: 13px; white-space: pre; }
+.markdown a { color: var(--evergreen); }
+.markdown blockquote { border-left: 3px solid #a6bda9; margin: 10px 0; padding-left: 12px; }
+.markdown .table-scroll { overflow: auto; margin: 10px 0; }
+.markdown table { border-collapse: collapse; }
+.markdown th, .markdown td { padding: 5px 9px; border: 1px solid var(--border); text-align: left; }
+.message.assistant .copy { margin-top: 5px; padding: 4px 0; font-size: 12px; color: var(--evergreen); }

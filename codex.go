@@ -30,7 +30,7 @@ type codexServer struct {
 	next    int
 	pending map[int]chan rpcReply
 	closed  chan struct{}
-	onEvent func(string, string)
+	onEvent func(kind, text, threadID string)
 }
 
 func (s *codexServer) send(v any) error {
@@ -92,21 +92,23 @@ func (s *codexServer) readLoop(out io.Reader) {
 		_ = json.Unmarshal(m["method"], &method)
 		if id > 0 { // SAIL never approves a tool or permission request automatically.
 			_ = s.send(map[string]any{"id": id, "result": map[string]any{"decision": "decline"}})
-			s.onEvent("status", "Codex action was denied by SAIL's read-only policy.")
+			s.onEvent("status", "Codex action was denied by SAIL's read-only policy.", "")
 			continue
 		}
 		if method == "item/agentMessage/delta" {
 			var p struct {
-				Delta string `json:"delta"`
+				Delta    string `json:"delta"`
+				ThreadID string `json:"threadId"`
 			}
 			_ = json.Unmarshal(m["params"], &p)
-			if p.Delta != "" {
-				s.onEvent("delta", p.Delta)
+			if p.Delta != "" && p.ThreadID != "" {
+				s.onEvent("delta", p.Delta, p.ThreadID)
 			}
 		}
 		if method == "turn/completed" {
 			var p struct {
-				Turn struct {
+				ThreadID string `json:"threadId"`
+				Turn     struct {
 					Status string `json:"status"`
 					Error  *struct {
 						Message string `json:"message"`
@@ -114,19 +116,22 @@ func (s *codexServer) readLoop(out io.Reader) {
 				} `json:"turn"`
 			}
 			_ = json.Unmarshal(m["params"], &p)
+			if p.ThreadID == "" {
+				continue
+			}
 			if p.Turn.Error != nil {
-				s.onEvent("error", p.Turn.Error.Message)
+				s.onEvent("error", p.Turn.Error.Message, p.ThreadID)
 			} else if p.Turn.Status != "completed" {
-				s.onEvent("error", "Codex turn ended: "+p.Turn.Status)
+				s.onEvent("error", "Codex turn ended: "+p.Turn.Status, p.ThreadID)
 			} else {
-				s.onEvent("done", p.Turn.Status)
+				s.onEvent("done", p.Turn.Status, p.ThreadID)
 			}
 		}
 	}
 	if err := scan.Err(); err != nil {
-		s.onEvent("error", err.Error())
+		s.onEvent("error", err.Error(), "")
 	} else {
-		s.onEvent("error", "Codex connection closed")
+		s.onEvent("error", "Codex connection closed", "")
 	}
 }
 func (s *codexServer) close() {
@@ -202,16 +207,22 @@ func (a *App) ensureCodex() (*codexServer, error) {
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
-	s := &codexServer{cmd: cmd, in: in, pending: make(map[int]chan rpcReply), closed: make(chan struct{}), onEvent: func(t, x string) {
-		if t == "done" || t == "error" {
-			a.mu.Lock()
-			a.activeTurnID = ""
+	s := &codexServer{cmd: cmd, in: in, pending: make(map[int]chan rpcReply), closed: make(chan struct{})}
+	s.onEvent = func(t, x, threadID string) {
+		a.mu.Lock()
+		if a.codex != s || a.incident == nil || (threadID != "" && a.incident.ThreadID != threadID) {
 			a.mu.Unlock()
+			return
 		}
+		incidentID := a.incident.ID
+		if t == "done" || t == "error" {
+			a.activeTurnID = ""
+		}
+		a.mu.Unlock()
 		if a.ctx != nil {
-			runtime.EventsEmit(a.ctx, "incident:event", map[string]string{"type": t, "text": x})
+			runtime.EventsEmit(a.ctx, "incident:event", map[string]string{"type": t, "text": x, "incidentId": incidentID})
 		}
-	}}
+	}
 	go s.readLoop(out)
 	_, err = s.call("initialize", map[string]any{"clientInfo": map[string]any{"name": "sail", "title": "SAIL", "version": "0.0.1"}, "capabilities": map[string]any{"experimentalApi": false, "requestAttestation": false}})
 	if err != nil {
@@ -304,15 +315,9 @@ func (a *App) StartIncident(project, repoID, model, effort string) (string, erro
 	if repo.ID == "" {
 		return "", errors.New("select an imported repository first")
 	}
-	actual, err := inspectRepo(repo.Path)
+	pinnedPath, err := a.managedCheckout(repo.ID, repo.source(), repo.Commit)
 	if err != nil {
 		return "", err
-	}
-	if actual.Commit != repo.Commit {
-		return "", errors.New("repository HEAD changed; re-import or select a pinned ref")
-	}
-	if actual.Status != "clean" {
-		return "", errors.New("repository has local changes; use a clean worktree for a pinned incident")
 	}
 	if strings.TrimSpace(project) == "" {
 		project = "Incident"
@@ -327,11 +332,12 @@ func (a *App) StartIncident(project, repoID, model, effort string) (string, erro
 			instructions += "\n\nSelected agent instructions (subject to SAIL's read-only policy):\n" + string(b)
 		}
 	}
+	instructions += "\n\n" + liveResponseInstructions
 	s, err := a.ensureCodex()
 	if err != nil {
 		return "", err
 	}
-	params := map[string]any{"cwd": repo.Path, "sandbox": "read-only", "approvalPolicy": "never", "ephemeral": true, "baseInstructions": instructions, "config": map[string]any{"mcp_servers": map[string]any{}, "plugins": map[string]any{}}}
+	params := map[string]any{"cwd": pinnedPath, "sandbox": "read-only", "approvalPolicy": "never", "ephemeral": true, "baseInstructions": instructions, "config": map[string]any{"mcp_servers": map[string]any{}, "plugins": map[string]any{}}}
 	if model != "" {
 		params["model"] = model
 	}
@@ -350,10 +356,10 @@ func (a *App) StartIncident(project, repoID, model, effort string) (string, erro
 	if reply.Thread.ID == "" {
 		return "", errors.New("Codex returned no thread ID")
 	}
-	incident := &Incident{ID: newID(), Project: project, RepoID: repoID, Model: model, Effort: effort, ThreadID: reply.Thread.ID, PinnedCommit: repo.Commit, PinnedPath: repo.Path}
+	incident := &Incident{ID: newID(), Project: project, RepoID: repoID, Model: model, Effort: effort, ThreadID: reply.Thread.ID, PinnedCommit: repo.Commit, PinnedPath: pinnedPath}
 	a.mu.Lock()
 	a.endIncidentLocked()
-	record := IncidentRecord{ID: incident.ID, Project: project, RepoID: repoID, PinnedCommit: repo.Commit, PinnedPath: repo.Path, Model: model, Effort: effort, StartedAt: time.Now().UTC().Format(time.RFC3339)}
+	record := IncidentRecord{ID: incident.ID, Project: project, RepoID: repoID, PinnedCommit: repo.Commit, PinnedPath: incident.PinnedPath, Model: model, Effort: effort, StartedAt: time.Now().UTC().Format(time.RFC3339)}
 	a.history = append(a.history, record)
 	if err := a.savePageLocked(IncidentPage{IncidentRecord: record, Messages: []SavedMessage{}}); err != nil {
 		a.history = a.history[:len(a.history)-1]
@@ -483,15 +489,5 @@ func (a *App) verifyPinnedRepository() error {
 	if incident == nil {
 		return nil
 	}
-	actual, err := inspectRepo(incident.PinnedPath)
-	if err != nil {
-		return err
-	}
-	if actual.Commit != incident.PinnedCommit {
-		return errors.New("repository HEAD changed during incident")
-	}
-	if actual.Status != "clean" {
-		return errors.New("repository has local changes during incident")
-	}
-	return nil
+	return verifyManagedCheckout(incident.PinnedPath, incident.PinnedCommit)
 }

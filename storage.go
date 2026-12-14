@@ -3,8 +3,10 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -141,8 +143,13 @@ func (a *App) DeleteIncident(id string) error {
 			if err := os.Remove(a.pagePath(id)); err != nil && !errors.Is(err, os.ErrNotExist) {
 				return err
 			}
-			a.history = append(a.history[:i], a.history[i+1:]...)
-			return a.saveHistoryLocked()
+			previous := a.history
+			a.history = slices.Delete(slices.Clone(previous), i, i+1)
+			if err := a.saveHistoryLocked(); err != nil {
+				a.history = previous
+				return fmt.Errorf("saved chat removed. Retry to update the history index. %w", err)
+			}
+			return nil
 		}
 	}
 	return errors.New("incident not found")

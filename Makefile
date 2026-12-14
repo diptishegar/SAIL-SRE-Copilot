@@ -1,5 +1,5 @@
 APP := SAIL
-VERSION ?= 0.0.1
+VERSION ?= 0.0.2
 OUTPUT_DIR ?= $(HOME)/Dustbin
 APP_PATH := $(OUTPUT_DIR)/$(APP).app
 

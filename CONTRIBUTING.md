@@ -1,4 +1,4 @@
-# Contributing to SAIL
+# <img src="frontend/src/assets/images/sail-logo.png" alt="" width="32" height="32" align="middle"> Contributing to SAIL
 
 Thank you for helping make incident tooling safer and easier to use.
 
