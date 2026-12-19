@@ -1,6 +1,14 @@
 # SAIL
+**SRE co-pilot for live Customer calls, Incident investigations**
+A macOS incident investigation assistant, built for SREs and DevOps engineers to troubleshoot production issues during live incident calls with Codex.
 
-I built SAIL for live incident calls. It’s a macOS app where I can pin the Git commit I’m investigating, paste in logs or transcript excerpts, and ask Codex what to check next. After the call, I can reopen the conversation from History.
+## Features
+- Repository context — Import repositories and pin specific Git commits for investigation.
+- Live troubleshooting — Analyse logs and incident call transcripts with context-aware assistance.
+- Actionable diagnostics — Get recommended checks, copyable commands and expected results.
+- Incident history — Revisit previous investigations and replay conversations.
+
+## Preview
 
 ![Live reply with a diagnostic check, copyable command, and expected result](assets/screenshots/live-reply.png)
 
